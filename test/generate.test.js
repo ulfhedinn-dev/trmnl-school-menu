@@ -20,14 +20,17 @@ const FIXTURES = {
 const realFetch = globalThis.fetch;
 let requests;
 
-/** Serve fixtures for December 2026; every other month is empty (like summer). */
-function stubFetch({ empty = false } = {}) {
+/**
+ * Serve fixtures for December 2026; every other month is empty (like summer).
+ * `status` simulates an HTTP error; `transform` rewrites the December payload.
+ */
+function stubFetch({ empty = false, status = 200, transform = (d) => d } = {}) {
   requests = [];
   globalThis.fetch = async (url) => {
     requests.push(url);
     const [, menuId, year, month] = url.match(/menus\/(\d+)\/year\/(\d+)\/month\/(\d+)\//);
-    const data = !empty && year === '2026' && month === '12' ? FIXTURES[menuId] : { data: [] };
-    return { ok: true, status: 200, json: async () => structuredClone(data) };
+    const data = !empty && year === '2026' && month === '12' ? transform(structuredClone(FIXTURES[menuId])) : { data: [] };
+    return { ok: status < 400, status, json: async () => structuredClone(data) };
   };
 }
 
@@ -104,4 +107,38 @@ test('summer mode renders the quest board when no menu is published', async () =
   const { html, summary } = await render(new Date('2026-07-15T10:00:00-07:00'));
   assert.match(summary, /Combined Quest\+Menu \[2026-07-15\]/);
   assert.match(html, /<\/html>\s*$/);
+});
+
+test('an HTTP error from the menu API fails instead of rendering a blank menu', async () => {
+  stubFetch({ status: 503 });
+  await assert.rejects(findTargetMenu(at('2026-12-03T09:00:00')), /HTTP 503/);
+});
+
+test('a response without a data array is reported as a format change', async () => {
+  stubFetch({ transform: () => ({ items: [] }) });
+  await assert.rejects(findTargetMenu(at('2026-12-03T09:00:00')), /format changed/);
+});
+
+test('entries that no longer parse into menus are reported as a format change', async () => {
+  // e.g. HealthePro renames current_display: every entry parses but yields nothing.
+  stubFetch({
+    transform: ({ data }) => ({ data: data.map(e => ({ ...e, setting: JSON.stringify({ display_items: [] }) })) }),
+  });
+  await assert.rejects(findTargetMenu(at('2026-12-03T09:00:00')), /format changed/);
+});
+
+test('summer mode fails loudly when the menu API is down', async () => {
+  stubFetch({ status: 500 });
+  await assert.rejects(render(new Date('2026-07-15T10:00:00-07:00')), /HTTP 500/);
+});
+
+test('summer 1 AM rollover steps back exactly one day', async () => {
+  stubFetch({ empty: true });
+  const { summary } = await render(new Date('2026-07-15T00:30:00-07:00'));
+  assert.match(summary, /\[2026-07-14\]/);
+});
+
+test('the footer shows the date as well as the time', async () => {
+  const { html } = await render(at('2026-12-03T09:00:00'), () => 0);
+  assert.match(html, /Updated Thu, Dec 3, 9:00\sAM PT/);
 });

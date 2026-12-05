@@ -27,15 +27,35 @@ function pacificYearMonth(date) {
   return { year, month };
 }
 
+const FETCH_TIMEOUT_MS = 30_000;
+
 /**
  * Fetch all menu entries for a given year/month.
+ * Throws on a slow or failed request, or a response that isn't the expected shape,
+ * so the scheduled run fails (and alerts the owner) instead of publishing a blank menu.
  */
 async function fetchMonthEntries(menuId, year, month) {
-  const res = await fetch(
-    `https://menus.healthepro.com/api/organizations/${ORG_ID}/menus/${menuId}/year/${year}/month/${month}/date_overwrites`
-  );
+  const url = `https://menus.healthepro.com/api/organizations/${ORG_ID}/menus/${menuId}/year/${year}/month/${month}/date_overwrites`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`HealthePro menu API returned HTTP ${res.status} for ${url}`);
   const data = await res.json();
-  return data.data || [];
+  if (!Array.isArray(data?.data)) throw new Error(`HealthePro menu format changed: no "data" array in ${url}`);
+  return data.data;
+}
+
+/**
+ * Entries exist but none yields a menu or a day off: the upstream format has changed.
+ * (An empty month, like summer before menus are published, is fine.)
+ */
+function assertParseable(entries) {
+  if (entries.length === 0) return;
+  const usable = entries.some(e => {
+    const parsed = parseSetting(e);
+    return parsed && (parsed.noSchool || parsed.categories.length > 0);
+  });
+  if (!usable) {
+    throw new Error(`HealthePro menu format changed: none of ${entries.length} entries has a menu or a day off`);
+  }
 }
 
 /**
@@ -107,6 +127,8 @@ async function findTargetMenu(now = new Date()) {
     bEntries = [...bEntries, ...nextMonthData.bEntries];
     lEntries = [...lEntries, ...nextMonthData.lEntries];
   }
+
+  assertParseable([...bEntries, ...lEntries]);
 
   // Find all dates that have a real menu (not a day-off, not empty)
   const menuDates = new Set();
@@ -603,6 +625,18 @@ function buildHtml_C({ heading, dayLabel, breakfast, lunch, updatedAt, reminderB
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
+/** "Monday, December 7" for a YYYY-MM-DD menu date */
+function dayLabelFor(dateStr) {
+  const [yr, mo, dy] = dateStr.split('-').map(Number);
+  const menuDate = new Date(yr, mo - 1, dy, 12, 0, 0); // noon local, avoids DST edge
+  return menuDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+/** Footer timestamp with the date, so a stale page is obvious on the device: "Fri, Dec 4, 11:00 AM" */
+function updatedLabel(now) {
+  return now.toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /**
  * Build the page for a given moment. Returns { html, summary } and writes nothing,
  * so tests can render against fixtures with a pinned clock.
@@ -616,26 +650,19 @@ async function render(now = new Date(), random = Math.random) {
     const ptHour = parseInt(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }));
     let questDateStr = pacificDateStr(now);
     if (ptHour < 1) {
+      // Step back one calendar day in plain date arithmetic (UTC), independent of the runner's timezone.
       const [py, pm, pd] = questDateStr.split('-').map(Number);
-      const prev = new Date(py, pm - 1, pd - 1);
-      questDateStr = pacificDateStr(prev);
+      questDateStr = new Date(Date.UTC(py, pm - 1, pd - 1)).toISOString().slice(0, 10);
     }
     const { quest, summerDay } = getQuestForDate(questDateStr);
     const dateLabel = now.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
-    const updatedAt = now.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+    const updatedAt = updatedLabel(now);
 
-    // Try to fetch the school menu (may be empty until school starts)
-    let menuHeading = 'Coming Up';
-    let breakfast = { categories: [], noEntry: true };
-    let lunch = { categories: [], noEntry: true };
-    try {
-      const menuData = await findTargetMenu(now);
-      menuHeading = menuData.isToday ? 'Today' : menuData.isTomorrow ? 'Tomorrow' : 'Coming Up';
-      breakfast = menuData.breakfast;
-      lunch = menuData.lunch;
-    } catch (e) {
-      console.warn('Menu fetch skipped:', e.message);
-    }
+    // The school menu is often empty until school starts; that renders as "Coming Up".
+    // A failed or malformed fetch throws, so the run fails and alerts instead of hiding it.
+    const menuData = await findTargetMenu(now);
+    const menuHeading = menuData.isToday ? 'Today' : menuData.isTomorrow ? 'Tomorrow' : 'Coming Up';
+    const { breakfast, lunch } = menuData;
 
     const html = buildCombinedHtml({ quest, summerDay, dateLabel, starsData, breakfast, lunch, menuHeading, updatedAt });
     return { html, summary: `Combined Quest+Menu [${questDateStr}] — Day ${summerDay} — ${starsData.total} star(s)` };
@@ -643,12 +670,9 @@ async function render(now = new Date(), random = Math.random) {
 
   const { dateStr, isToday, isTomorrow, breakfast, lunch } = await findTargetMenu(now);
 
-  // Format the display date in Pacific time
-  const [yr, mo, dy] = dateStr.split('-').map(Number);
-  const menuDate = new Date(yr, mo - 1, dy, 12, 0, 0); // noon local, avoids DST edge
-  const dayLabel = menuDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const dayLabel = dayLabelFor(dateStr);
   const heading = isToday ? `Today — ${dayLabel}` : isTomorrow ? `Tomorrow — ${dayLabel}` : `Coming up — ${dayLabel}`;
-  const updatedAt = now.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  const updatedAt = updatedLabel(now);
 
   const day = todayDayPT(now);
   const reminderBanner = day === 'Thursday'
@@ -670,7 +694,7 @@ async function main() {
   console.log(`Generated docs/index.html — ${summary}`);
 }
 
-module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render };
+module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render, dayLabelFor, updatedLabel, TZ };
 
 if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });

@@ -32,10 +32,14 @@ jobs:
         with:
           node-version: '26'
 
+      # Step timeouts (unlike the job timeout, which marks the run "cancelled") fail the
+      # run, so a hung menu API still triggers the owner alert below.
       - name: Generate menu page
+        timeout-minutes: 5
         run: node generate.js
 
       - name: Commit and push updated page
+        timeout-minutes: 3
         run: |
           git config user.name "jarvis-jonsbot"
           git config user.email "jarvis.jonsbot@icloud.com"
@@ -60,4 +64,4 @@ jobs:
           OWNER_ALERTS_TOPIC_ARN: ${{ vars.OWNER_ALERTS_TOPIC_ARN }}
         run: |
           bash .github/scripts/owner_alert.sh "trmnl-school-menu: menu update failed" \
-            "The scheduled menu update failed, so menu.ulfhedinn.net (and the TRMNL display) still shows the previous page. Most likely the Roy Cloud menu site is down or changed its format. README: 'When the menu update fails'."
+            "The scheduled menu update failed, so menu.ulfhedinn.net (and the TRMNL display) still shows the previous page. Most likely the HealthePro menu API (menus.healthepro.com) that serves Roy Cloud's menus is down, slow or changed its format; the run log below has the error. It retries at the next scheduled run."

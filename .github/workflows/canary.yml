@@ -1,0 +1,89 @@
+name: Freshness canary
+
+# Independent of update-menu.yml. On school days it checks that:
+#   - the HealthePro menu source still loads and parses (catches upstream format changes),
+#   - menu.ulfhedinn.net is up and was updated today (footer date), and
+#   - the page shows the day generate.js would pick right now.
+# It runs twice on weekdays, always before the 1 PM PT flip to tomorrow's menu, so a correct
+# page never looks wrong. GitHub sometimes drops or delays scheduled runs, so one lost run
+# doesn't hide a problem. Every failing run emails the owner through the shared
+# `ulfhedinn-owner-alerts` SNS topic.
+#
+# Repository variables:
+#   OWNER_ALERTS_ROLE_ARN  - IAM role this repo assumes via OIDC (sns:Publish on the topic only)
+#   OWNER_ALERTS_TOPIC_ARN - arn of the ulfhedinn-owner-alerts topic
+on:
+  schedule:
+    # 15:40 and 19:40 UTC = 7:40 and 11:40 AM PST / 8:40 AM and 12:40 PM PDT.
+    - cron: "40 15,19 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Skip the check and send a test alert, to confirm email reaches the owner"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: freshness-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    name: Menu source parses + page up and current
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Step timeout (not just the job's) so a hang fails the run and still alerts.
+      - name: Check menu source and live page
+        id: check
+        timeout-minutes: 5
+        env:
+          TEST_ALERT: ${{ inputs.test_alert }}
+        run: |
+          set -o pipefail
+          if [ "$TEST_ALERT" = "true" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "reason=TEST alert from a manual run (no action needed)." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if node scripts/canary.js | tee check.log; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "reason=$(tail -n 1 check.log)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure AWS credentials
+        if: (failure() || steps.check.outputs.ok != 'true') && github.ref == 'refs/heads/main' && vars.OWNER_ALERTS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.OWNER_ALERTS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Email the owner
+        if: (failure() || steps.check.outputs.ok != 'true') && github.ref == 'refs/heads/main'
+        env:
+          OWNER_ALERTS_TOPIC_ARN: ${{ vars.OWNER_ALERTS_TOPIC_ARN }}
+          REASON: ${{ steps.check.outputs.reason || 'The canary check failed unexpectedly (see the run log).' }}
+        run: |
+          bash .github/scripts/owner_alert.sh "trmnl-school-menu: ${REASON}" \
+            "${REASON} The TRMNL display may be showing an old or wrong menu. Check https://menu.ulfhedinn.net and the latest 'Update School Menu' run."
+
+      - name: Fail the run
+        if: steps.check.outputs.ok != 'true'
+        env:
+          REASON: ${{ steps.check.outputs.reason || 'The canary check failed unexpectedly (see the run log).' }}
+        run: |
+          echo "::error::${REASON}"
+          exit 1

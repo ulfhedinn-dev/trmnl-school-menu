@@ -1,0 +1,144 @@
+{
+  "data": [
+    {
+      "id": 1452698828,
+      "day": "2026-12-03",
+      "meal_id": 19679277,
+      "setting": {
+        "current_display": [
+          { "item": "Breakfast Entree", "weight": 0, "name": "Breakfast Entree", "type": "category" },
+          { "item": 1275956, "weight": 1, "name": "Cheerios or Rice Chex Cereal", "type": "recipe" },
+          { "item": 1559034, "weight": 2, "name": "Muffin Blueberry Whole Grain", "type": "recipe" },
+          { "item": 1686627, "weight": 3, "name": "Plain Bagel", "type": "recipe" },
+          { "item": 1686612, "weight": 4, "name": "Blueberry Bagel- Bonami", "type": "recipe" },
+          { "item": 2053064, "weight": 5, "name": "Whole Wheat Bagel w/ Cheese and Jalapeno", "type": "recipe" },
+          { "item": 2053062, "weight": 6, "name": "Whole Wheat Bagel with cinnamon/sugar (in house)", "type": "recipe" },
+          { "item": "Fruit", "weight": 7, "name": "Fruit", "type": "category" },
+          { "item": 1174494, "weight": 8, "name": "Fresh Apple", "type": "recipe" },
+          { "item": 1174493, "weight": 9, "name": "Fresh Orange", "type": "recipe" },
+          { "item": 1174495, "weight": 10, "name": "Petite Banana", "type": "recipe" },
+          { "item": 2023789, "weight": 11, "name": "Fresh Fruit", "type": "recipe" },
+          { "item": 1174496, "weight": 12, "name": "100% Fruit Juice", "type": "recipe" },
+          { "item": 1174109, "weight": 13, "name": "Raisins", "type": "recipe" },
+          { "item": "Milk", "weight": 14, "name": "Milk", "type": "category" },
+          { "item": 1173661, "weight": 15, "name": "1% Milk", "type": "recipe" },
+          { "item": 1173665, "weight": 16, "name": "Nonfat Milk", "type": "recipe" },
+          { "item": "Misc.", "weight": 17, "name": "Misc.", "type": "category" },
+          { "item": 1174162, "weight": 18, "name": "Cream Cheese Cup", "type": "recipe" },
+          { "item": 1174159, "weight": 19, "name": "String Cheese", "type": "recipe" },
+          { "item": 2047826, "weight": 20, "name": "Nature's Bakery", "type": "recipe" }
+        ],
+        "days_off": []
+      },
+      "overwritten": false
+    },
+    {
+      "id": 1452698829,
+      "day": "2026-12-04",
+      "meal_id": 19679278,
+      "setting": {
+        "current_display": [
+          { "item": "Breakfast Entree", "weight": 0, "name": "Breakfast Entree", "type": "category" },
+          { "item": 1275956, "weight": 1, "name": "Cheerios or Rice Chex Cereal", "type": "recipe" },
+          { "item": 1763560, "weight": 2, "name": "Breakfast burrito -- made in-house", "type": "recipe" },
+          { "item": 1686627, "weight": 3, "name": "Plain Bagel", "type": "recipe" },
+          { "item": 1686612, "weight": 4, "name": "Blueberry Bagel- Bonami", "type": "recipe" },
+          { "item": 2053064, "weight": 5, "name": "Whole Wheat Bagel w/ Cheese and Jalapeno", "type": "recipe" },
+          { "item": 2053062, "weight": 6, "name": "Whole Wheat Bagel with cinnamon/sugar (in house)", "type": "recipe" },
+          { "item": "Fruit", "weight": 7, "name": "Fruit", "type": "category" },
+          { "item": 1174494, "weight": 8, "name": "Fresh Apple", "type": "recipe" },
+          { "item": 1174493, "weight": 9, "name": "Fresh Orange", "type": "recipe" },
+          { "item": 1174495, "weight": 10, "name": "Petite Banana", "type": "recipe" },
+          { "item": 2023789, "weight": 11, "name": "Fresh Fruit", "type": "recipe" },
+          { "item": 1174496, "weight": 12, "name": "100% Fruit Juice", "type": "recipe" },
+          { "item": 1174109, "weight": 13, "name": "Raisins", "type": "recipe" },
+          { "item": "Milk", "weight": 14, "name": "Milk", "type": "category" },
+          { "item": 1173661, "weight": 15, "name": "1% Milk", "type": "recipe" },
+          { "item": 1173665, "weight": 16, "name": "Nonfat Milk", "type": "recipe" },
+          { "item": "Misc.", "weight": 17, "name": "Misc.", "type": "category" },
+          { "item": 1174162, "weight": 18, "name": "Cream Cheese Cup", "type": "recipe" },
+          { "item": 1174159, "weight": 19, "name": "String Cheese", "type": "recipe" }
+        ],
+        "days_off": []
+      },
+      "overwritten": false
+    },
+    {
+      "id": 1452698830,
+      "day": "2026-12-07",
+      "meal_id": 19679279,
+      "setting": {
+        "current_display": [
+          { "item": "Breakfast Entree", "weight": 0, "name": "Breakfast Entree", "type": "category" },
+          { "item": 1275956, "weight": 1, "name": "Cheerios or Rice Chex Cereal", "type": "recipe" },
+          { "item": 2011121, "weight": 2, "name": "Strawberry banana smoothies (scratch)", "type": "recipe" },
+          { "item": 1686627, "weight": 3, "name": "Plain Bagel", "type": "recipe" },
+          { "item": 1686612, "weight": 4, "name": "Blueberry Bagel- Bonami", "type": "recipe" },
+          { "item": 2053064, "weight": 5, "name": "Whole Wheat Bagel w/ Cheese and Jalapeno", "type": "recipe" },
+          { "item": 2053062, "weight": 6, "name": "Whole Wheat Bagel with cinnamon/sugar (in house)", "type": "recipe" },
+          { "item": "Fruit", "weight": 7, "name": "Fruit", "type": "category" },
+          { "item": 1174494, "weight": 8, "name": "Fresh Apple", "type": "recipe" },
+          { "item": 1174493, "weight": 9, "name": "Fresh Orange", "type": "recipe" },
+          { "item": 1174495, "weight": 10, "name": "Petite Banana", "type": "recipe" },
+          { "item": 2023789, "weight": 11, "name": "Fresh Fruit", "type": "recipe" },
+          { "item": 1174496, "weight": 12, "name": "100% Fruit Juice", "type": "recipe" },
+          { "item": 1174109, "weight": 13, "name": "Raisins", "type": "recipe" },
+          { "item": "Milk", "weight": 14, "name": "Milk", "type": "category" },
+          { "item": 1173661, "weight": 15, "name": "1% Milk", "type": "recipe" },
+          { "item": 1360301, "weight": 16, "name": "Fat Free Unflavored Milk", "type": "recipe" },
+          { "item": "Misc.", "weight": 17, "name": "Misc.", "type": "category" },
+          { "item": 1174159, "weight": 18, "name": "String Cheese", "type": "recipe" },
+          { "item": 1174162, "weight": 19, "name": "Cream Cheese Cup", "type": "recipe" },
+          { "item": 2048427, "weight": 20, "name": "Yoplait Yogurt Trix Strawberry & Banana", "type": "recipe" }
+        ],
+        "days_off": []
+      },
+      "overwritten": false
+    },
+    {
+      "id": 1452698838,
+      "day": "2026-12-17",
+      "meal_id": 19679287,
+      "setting": {
+        "current_display": [
+          { "item": "Breakfast Entree", "weight": 0, "name": "Breakfast Entree", "type": "category" },
+          { "item": 1275956, "weight": 1, "name": "Cheerios or Rice Chex Cereal", "type": "recipe" },
+          { "item": 1559034, "weight": 2, "name": "Muffin Blueberry Whole Grain", "type": "recipe" },
+          { "item": 1686627, "weight": 3, "name": "Plain Bagel", "type": "recipe" },
+          { "item": 1686612, "weight": 4, "name": "Blueberry Bagel- Bonami", "type": "recipe" },
+          { "item": 2053064, "weight": 5, "name": "Whole Wheat Bagel w/ Cheese and Jalapeno", "type": "recipe" },
+          { "item": 2053062, "weight": 6, "name": "Whole Wheat Bagel with cinnamon/sugar (in house)", "type": "recipe" },
+          { "item": "Fruit", "weight": 7, "name": "Fruit", "type": "category" },
+          { "item": 1174494, "weight": 8, "name": "Fresh Apple", "type": "recipe" },
+          { "item": 1174493, "weight": 9, "name": "Fresh Orange", "type": "recipe" },
+          { "item": 1174495, "weight": 10, "name": "Petite Banana", "type": "recipe" },
+          { "item": 2023789, "weight": 11, "name": "Fresh Fruit", "type": "recipe" },
+          { "item": 1174496, "weight": 12, "name": "100% Fruit Juice", "type": "recipe" },
+          { "item": 1174109, "weight": 13, "name": "Raisins", "type": "recipe" },
+          { "item": "Milk", "weight": 14, "name": "Milk", "type": "category" },
+          { "item": 1173661, "weight": 15, "name": "1% Milk", "type": "recipe" },
+          { "item": 1173665, "weight": 16, "name": "Nonfat Milk", "type": "recipe" },
+          { "item": "Misc.", "weight": 17, "name": "Misc.", "type": "category" },
+          { "item": 1174162, "weight": 18, "name": "Cream Cheese Cup", "type": "recipe" },
+          { "item": 1174159, "weight": 19, "name": "String Cheese", "type": "recipe" },
+          { "item": 2047826, "weight": 20, "name": "Nature's Bakery", "type": "recipe" }
+        ],
+        "days_off": []
+      },
+      "overwritten": false
+    },
+    {
+      "id": 1452698839,
+      "day": "2026-12-18",
+      "meal_id": 19679288,
+      "setting": {
+        "current_display": [],
+        "days_off": {
+          "status": 1,
+          "description": "Winter Break"
+        }
+      },
+      "overwritten": false
+    }
+  ]
+}

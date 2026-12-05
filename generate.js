@@ -68,8 +68,8 @@ function pacificHour(date) {
 }
 
 /** Returns the day of week in Pacific time */
-function todayDayPT() {
-  return new Date().toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long' });
+function todayDayPT(now = new Date()) {
+  return now.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long' });
 }
 
 /**
@@ -77,8 +77,7 @@ function todayDayPT() {
  * After 1 PM PT, flips to show tomorrow's menu so families can plan ahead.
  * Returns { dateStr, isToday, isTomorrow, displayDate, entries: { breakfast, lunch } }
  */
-async function findTargetMenu() {
-  const now = new Date();
+async function findTargetMenu(now = new Date()) {
   const todayStr = pacificDateStr(now);
   const { year, month } = pacificYearMonth(now);
 
@@ -140,15 +139,9 @@ async function findTargetMenu() {
 
 // ─── Summer Quest Board ───────────────────────────────────────────────────────
 
-/** True if today (Pacific) is summer break: June 21 – August 31 */
-function isSummer() {
-  const [, m, d] = pacificDateStr(new Date()).split('-').map(Number);
-  return (m === 6 && d >= 21) || m === 7 || m === 8;
-}
-
 /** True if we're in the extended Summer Quest period: June 21 – Labor Day 2026 (Sep 7) */
-function isExtendedSummerPeriod() {
-  const [y, m, d] = pacificDateStr(new Date()).split('-').map(Number);
+function isExtendedSummerPeriod(now = new Date()) {
+  const [y, m, d] = pacificDateStr(now).split('-').map(Number);
   if (y !== 2026) return false;
   if (m < 6 || m > 9) return false;
   if (m === 6 && d < 21) return false;
@@ -253,116 +246,6 @@ function getQuestForDate(dateStr) {
   const daysSinceSummerStart = Math.max(0, Math.floor((today - summerStart) / 86400000));
   const quest = QUESTS[QUEST_INDEX[daysSinceSummerStart % QUEST_INDEX.length]];
   return { quest, summerDay: daysSinceSummerStart + 1 };
-}
-
-function buildQuestHtml(starsData = { total: 0, log: [] }) {
-  const questsJson = JSON.stringify(QUESTS);
-  const starsJson = JSON.stringify(starsData);
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=800">
-  <title>Aurora's Summer Quest</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      width: 800px; height: 480px;
-      background: #fff; color: #000;
-      font-family: 'Courier New', Courier, monospace;
-      overflow: hidden;
-      display: flex; flex-direction: column;
-    }
-    .top-bar {
-      background: #000; color: #fff;
-      padding: 10px 20px;
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 15px; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase;
-      flex-shrink: 0;
-    }
-    .cat-bar {
-      padding: 8px 20px;
-      border-bottom: 2px solid #000;
-      display: flex; align-items: center; gap: 10px;
-      font-size: 11px; font-weight: bold; letter-spacing: 0.2em; text-transform: uppercase;
-      flex-shrink: 0;
-    }
-    .cat-icon { font-size: 20px; }
-    .summer-day { margin-left: auto; font-weight: normal; font-size: 12px; letter-spacing: 0.05em; }
-    .main {
-      flex: 1; display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 20px 56px; text-align: center; gap: 14px;
-    }
-    .quest-text { font-size: 46px; font-weight: bold; line-height: 1.2; letter-spacing: 0.01em; }
-    .quest-detail { font-size: 16px; color: #333; line-height: 1.5; }
-    .footer {
-      border-top: 3px double #000;
-      padding: 10px 20px; text-align: center;
-      font-size: 13px; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase;
-      flex-shrink: 0;
-    }
-  </style>
-</head>
-<body>
-  <div class="top-bar">
-    <span>✨ Aurora's Summer Quest ✨</span>
-    <span id="date-label"></span>
-  </div>
-  <div class="cat-bar">
-    <span id="cat-icon" class="cat-icon"></span>
-    <span id="cat-name"></span>
-    <span id="summer-day" class="summer-day"></span>
-  </div>
-  <div class="main">
-    <div id="quest-text" class="quest-text"></div>
-    <div id="quest-detail" class="quest-detail"></div>
-  </div>
-  <div id="footer" class="footer">⭐ Complete your quest and earn a star! ⭐</div>
-  <script>
-    const QUESTS = ${questsJson};
-    const QUEST_INDEX = ${JSON.stringify(QUEST_INDEX)};
-    const STARS = ${starsJson};
-
-    const TZ = 'America/Los_Angeles';
-    const now = new Date();
-
-    // New day starts at 1 AM PT, not midnight
-    const ptDateStr = now.toLocaleDateString('en-CA', { timeZone: TZ });
-    const ptHour = parseInt(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }), 10);
-    let dateStr;
-    if (ptHour < 1) {
-      const [py, pm, pd] = ptDateStr.split('-').map(Number);
-      const prev = new Date(py, pm - 1, pd - 1);
-      dateStr = prev.toLocaleDateString('en-CA', { timeZone: TZ });
-    } else {
-      dateStr = ptDateStr;
-    }
-
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const summerStart = new Date(2026, 5, 29); // June 29, 2026 — first day of summer quest
-    const today = new Date(y, m - 1, d);
-    const daysSinceSummerStart = Math.max(0, Math.floor((today - summerStart) / 86400000));
-    const quest = QUESTS[QUEST_INDEX[daysSinceSummerStart % QUEST_INDEX.length]];
-    const summerDay = daysSinceSummerStart + 1;
-
-    const dateLabel = now.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
-
-    document.getElementById('date-label').textContent = dateLabel;
-    document.getElementById('cat-icon').textContent = quest.icon;
-    document.getElementById('cat-name').textContent = quest.category;
-    document.getElementById('summer-day').textContent = 'Day ' + summerDay + ' of Summer ☀️';
-    document.getElementById('quest-text').textContent = quest.quest;
-    document.getElementById('quest-detail').textContent = quest.detail;
-
-    const starCount = STARS.total || 0;
-    if (starCount > 0) {
-      document.getElementById('footer').textContent =
-        '⭐ ' + starCount + ' star' + (starCount === 1 ? '' : 's') + ' earned! Keep going! ⭐';
-    }
-  </script>
-</body>
-</html>`;
 }
 
 // ─── Combined: Summer Quest + School Menu ─────────────────────────────────────
@@ -720,13 +603,16 @@ function buildHtml_C({ heading, dayLabel, breakfast, lunch, updatedAt, reminderB
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-async function main() {
-  if (isExtendedSummerPeriod()) {
+/**
+ * Build the page for a given moment. Returns { html, summary } and writes nothing,
+ * so tests can render against fixtures with a pinned clock.
+ */
+async function render(now = new Date(), random = Math.random) {
+  if (isExtendedSummerPeriod(now)) {
     let starsData = { total: 0, log: [] };
-    try { starsData = JSON.parse(fs.readFileSync('docs/stars.json', 'utf8')); } catch {}
+    try { starsData = JSON.parse(fs.readFileSync('docs/stars.json', 'utf8')); } catch { /* no stars file yet: start at zero */ }
 
     // Compute which quest is today (1 AM PT rollover)
-    const now = new Date();
     const ptHour = parseInt(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }));
     let questDateStr = pacificDateStr(now);
     if (ptHour < 1) {
@@ -743,7 +629,7 @@ async function main() {
     let breakfast = { categories: [], noEntry: true };
     let lunch = { categories: [], noEntry: true };
     try {
-      const menuData = await findTargetMenu();
+      const menuData = await findTargetMenu(now);
       menuHeading = menuData.isToday ? 'Today' : menuData.isTomorrow ? 'Tomorrow' : 'Coming Up';
       breakfast = menuData.breakfast;
       lunch = menuData.lunch;
@@ -752,21 +638,19 @@ async function main() {
     }
 
     const html = buildCombinedHtml({ quest, summerDay, dateLabel, starsData, breakfast, lunch, menuHeading, updatedAt });
-    fs.writeFileSync('docs/index.html', html);
-    console.log(`Generated docs/index.html — Combined Quest+Menu [${questDateStr}] — Day ${summerDay} — ${starsData.total} star(s)`);
-    return;
+    return { html, summary: `Combined Quest+Menu [${questDateStr}] — Day ${summerDay} — ${starsData.total} star(s)` };
   }
 
-  const { dateStr, isToday, isTomorrow, breakfast, lunch } = await findTargetMenu();
+  const { dateStr, isToday, isTomorrow, breakfast, lunch } = await findTargetMenu(now);
 
   // Format the display date in Pacific time
   const [yr, mo, dy] = dateStr.split('-').map(Number);
   const menuDate = new Date(yr, mo - 1, dy, 12, 0, 0); // noon local, avoids DST edge
   const dayLabel = menuDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const heading = isToday ? `Today — ${dayLabel}` : isTomorrow ? `Tomorrow — ${dayLabel}` : `Coming up — ${dayLabel}`;
-  const updatedAt = new Date().toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  const updatedAt = now.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
-  const day = todayDayPT();
+  const day = todayDayPT(now);
   const reminderBanner = day === 'Thursday'
     ? `<div class="reminder-banner">🛒 Student Store today — bring money!</div>`
     : day === 'Wednesday'
@@ -775,11 +659,19 @@ async function main() {
 
   const themes = [buildHtml_A, buildHtml_B, buildHtml_C];
   const themeNames = ['A (stacked rows)', 'B (entree focus)', 'C (monospace)'];
-  const pick = Math.floor(Math.random() * themes.length);
+  const pick = Math.floor(random() * themes.length);
   const html = themes[pick]({ heading, dayLabel, breakfast, lunch, updatedAt, reminderBanner });
-
-  fs.writeFileSync('docs/index.html', html);
-  console.log(`Generated docs/index.html — ${heading} [theme ${themeNames[pick]}]`);
+  return { html, summary: `${heading} [theme ${themeNames[pick]}]` };
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+async function main() {
+  const { html, summary } = await render();
+  fs.writeFileSync('docs/index.html', html);
+  console.log(`Generated docs/index.html — ${summary}`);
+}
+
+module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render };
+
+if (require.main === module) {
+  main().catch(e => { console.error(e); process.exit(1); });
+}

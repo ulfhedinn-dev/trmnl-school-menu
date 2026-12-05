@@ -13,12 +13,17 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
+  id-token: write # OIDC sign-in for the owner alert on failure
+
+# award-star.yml also commits to main; one publisher at a time so pushes don't collide.
+concurrency:
+  group: publish-main
+  cancel-in-progress: false
 
 jobs:
   generate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -35,5 +40,24 @@ jobs:
           git config user.name "jarvis-jonsbot"
           git config user.email "jarvis.jonsbot@icloud.com"
           git add docs/index.html
-          git diff --staged --quiet || git commit -m "Update menu for $(date -u '+%Y-%m-%d')"
+          git diff --staged --quiet && echo "No changes to commit." && exit 0
+          git commit -m "Update menu for $(date -u '+%Y-%m-%d')"
+          git pull --rebase origin main
           git push
+
+      # A failed run leaves yesterday's page up, and GitHub only emails the bot. Tell the owner.
+      # The alert role only trusts main, so runs on other refs just fail loudly.
+      - name: Configure AWS credentials
+        if: failure() && github.ref == 'refs/heads/main' && vars.OWNER_ALERTS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.OWNER_ALERTS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Email the owner
+        if: failure() && github.ref == 'refs/heads/main'
+        env:
+          OWNER_ALERTS_TOPIC_ARN: ${{ vars.OWNER_ALERTS_TOPIC_ARN }}
+        run: |
+          bash .github/scripts/owner_alert.sh "trmnl-school-menu: menu update failed" \
+            "The scheduled menu update failed, so menu.ulfhedinn.net (and the TRMNL display) still shows the previous page. Most likely the Roy Cloud menu site is down or changed its format. README: 'When the menu update fails'."

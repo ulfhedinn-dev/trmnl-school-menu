@@ -11,9 +11,15 @@ on:
 permissions:
   contents: write
 
+# update-menu.yml also commits to main; one publisher at a time so pushes don't collide.
+concurrency:
+  group: publish-main
+  cancel-in-progress: false
+
 jobs:
   award:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -140,4 +146,5 @@ jobs:
           TOTAL=$(node -pe "JSON.parse(require('fs').readFileSync('docs/stars.json','utf8')).total")
           QUEST=$(node -pe "const d=JSON.parse(require('fs').readFileSync('docs/stars.json','utf8'));d.log.at(-1).quest")
           git commit -m "⭐ Star #${TOTAL}: ${QUEST}"
+          git pull --rebase origin main
           git push

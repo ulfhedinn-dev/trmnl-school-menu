@@ -44,7 +44,7 @@ Alerts email the owner through the shared `ulfhedinn-owner-alerts` SNS topic (de
 
 Months HealthePro hasn't published yet (it answers HTTP 400 `{"message":""}`) count as empty, not as an outage.
 
-The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC (7:40 and 11:40 AM PST / 8:40 AM and 12:40 PM PDT), always before the 1 PM flip. To check the email path, run **Freshness canary** manually from `main` with **test_alert** ticked.
+The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC (7:40 and 11:40 AM PST / 8:40 AM and 12:40 PM PDT), normally before the 1 PM flip; after 1 PM it accepts either today or tomorrow until the next update run publishes. To check the email path, run **Freshness canary** manually from `main` with **test_alert** ticked.
 
 ### When an alert arrives
 

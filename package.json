@@ -1,11 +1,9 @@
 {
   "name": "trmnl-school-menu",
   "version": "1.0.0",
-  "description": "TRMNL plugin: Roy Cloud school breakfast & lunch menus",
-  "main": "server.js",
+  "description": "TRMNL plugin: Roy Cloud school breakfast & lunch menus (static site; server.js is legacy and not deployed)",
+  "main": "generate.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
     "lint": "eslint .",
     "test": "node --test test/",
     "generate": "node generate.js"

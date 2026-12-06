@@ -17,10 +17,10 @@ if [ -z "${OWNER_ALERTS_TOPIC_ARN:-}" ]; then
   exit 1
 fi
 
-# SNS email subjects are limited to 100 characters.
+# SNS email subjects must be under 100 characters.
 aws sns publish \
   --topic-arn "$OWNER_ALERTS_TOPIC_ARN" \
-  --subject "${SUBJECT:0:100}" \
+  --subject "${SUBJECT:0:99}" \
   --message "$(printf '%s\n\nRun: %s\n' "$MESSAGE" "$RUN_URL")" \
   >/dev/null
 echo "Alert sent to the owner: ${SUBJECT}"

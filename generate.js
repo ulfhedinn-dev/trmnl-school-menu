@@ -37,6 +37,13 @@ const FETCH_TIMEOUT_MS = 30_000;
 async function fetchMonthEntries(menuId, year, month) {
   const url = `https://menus.healthepro.com/api/organizations/${ORG_ID}/menus/${menuId}/year/${year}/month/${month}/date_overwrites`;
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (res.status === 400) {
+    // HealthePro answers 400 {"message":""} for months it hasn't published (or has dropped).
+    // That's an empty month, not an outage; any other 400 body is treated as a real error.
+    const body = await res.json().catch(() => null);
+    if (body && Object.keys(body).length === 1 && body.message === '') return [];
+    throw new Error(`HealthePro menu API returned HTTP 400 for ${url}: ${JSON.stringify(body)}`);
+  }
   if (!res.ok) throw new Error(`HealthePro menu API returned HTTP ${res.status} for ${url}`);
   const data = await res.json();
   if (!Array.isArray(data?.data)) throw new Error(`HealthePro menu format changed: no "data" array in ${url}`);
@@ -694,7 +701,7 @@ async function main() {
   console.log(`Generated docs/index.html — ${summary}`);
 }
 
-module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render, dayLabelFor, updatedLabel, TZ };
+module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render, dayLabelFor, updatedLabel, pacificDateStr, TZ };
 
 if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });

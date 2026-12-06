@@ -24,12 +24,14 @@ let requests;
  * Serve fixtures for December 2026; every other month is empty (like summer).
  * `status` simulates an HTTP error; `transform` rewrites the December payload.
  */
-function stubFetch({ empty = false, status = 200, transform = (d) => d } = {}) {
+function stubFetch({ empty = false, status = 200, transform = (d) => d, otherMonths = null } = {}) {
   requests = [];
   globalThis.fetch = async (url) => {
     requests.push(url);
     const [, menuId, year, month] = url.match(/menus\/(\d+)\/year\/(\d+)\/month\/(\d+)\//);
-    const data = !empty && year === '2026' && month === '12' ? transform(structuredClone(FIXTURES[menuId])) : { data: [] };
+    const december = !empty && year === '2026' && month === '12';
+    if (!december && otherMonths) return { ok: false, status: otherMonths.status, json: async () => otherMonths.body };
+    const data = december ? transform(structuredClone(FIXTURES[menuId])) : { data: [] };
     return { ok: status < 400, status, json: async () => structuredClone(data) };
   };
 }
@@ -141,4 +143,17 @@ test('summer 1 AM rollover steps back exactly one day', async () => {
 test('the footer shows the date as well as the time', async () => {
   const { html } = await render(at('2026-12-03T09:00:00'), () => 0);
   assert.match(html, /Updated Thu, Dec 3, 9:00\sAM PT/);
+});
+
+test('an unpublished next month (HTTP 400 {"message":""}) counts as empty', async () => {
+  // The live API answers this way for months it hasn't published yet (seen for Feb 2027).
+  stubFetch({ otherMonths: { status: 400, body: { message: '' } } });
+  const menu = await findTargetMenu(at('2026-12-28T09:00:00'));
+  assert.ok(requests.some(u => u.includes('/year/2027/month/1/')));
+  assert.equal(menu.dateStr, '2026-12-28');
+});
+
+test('any other HTTP 400 is still an error', async () => {
+  stubFetch({ otherMonths: { status: 400, body: { message: 'Invalid organization' } } });
+  await assert.rejects(findTargetMenu(at('2026-12-28T09:00:00')), /HTTP 400 .*Invalid organization/);
 });

@@ -38,9 +38,33 @@ test('passes when the page was updated today and shows the expected day', async 
   assert.equal(await check(at('2026-12-03T07:40:00'), opts), null);
 });
 
-test('flags a page that was not updated today', async () => {
-  stub({ page: await pageAt(at('2026-12-02T11:00:00')) });
-  assert.match(await check(at('2026-12-03T07:40:00'), opts), /stale: it was last updated Wed, Dec 2/);
+test('passes when the 1 AM run was late and the page is from yesterday afternoon', async () => {
+  // Generated Wed 2 PM: "Tomorrow — Thursday, December 3". Still right on Thursday morning.
+  stub({ page: await pageAt(at('2026-12-02T14:00:00')) });
+  assert.equal(await check(at('2026-12-03T07:40:00'), opts), null);
+});
+
+test('flags a page that has not been updated for 3 days', async () => {
+  const page = (await pageAt(at('2026-12-03T01:00:00'))).replace(/Updated Thu, Dec 3,/, 'Updated Mon, Nov 30,');
+  stub({ page });
+  assert.match(await check(at('2026-12-03T07:40:00'), opts), /stale: it was last updated Mon, Nov 30, .* 3 days ago/);
+});
+
+test('reads a December footer correctly in January', async () => {
+  const page = (await pageAt(at('2026-12-03T01:00:00'))).replace(/Updated Thu, Dec 3,/, 'Updated Wed, Dec 30,');
+  stub({ page });
+  assert.match(await check(new Date('2027-01-04T07:40:00-08:00'), opts), /5 days ago/);
+});
+
+test('flags a page with no footer date', async () => {
+  stub({ page: '<html><body>menu</body></html>' });
+  assert.match(await check(at('2026-12-03T07:40:00'), opts), /no "Updated" date/);
+});
+
+test('does not mistake December 15 for December 1', async () => {
+  const page = (await pageAt(at('2026-12-03T01:00:00'))).replaceAll('Thursday, December 3', 'Thursday, December 31');
+  stub({ page });
+  assert.match(await check(at('2026-12-03T07:40:00'), opts), /doesn't show Thursday, December 3,/);
 });
 
 test('flags a page showing the wrong day', async () => {

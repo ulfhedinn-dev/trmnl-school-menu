@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * Freshness canary: is menu.ulfhedinn.net up, updated today, and showing the day
- * generate.js would pick right now? Also proves the HealthePro menu source still
- * loads and parses (findTargetMenu throws on HTTP errors and format changes).
+ * Freshness canary: is menu.ulfhedinn.net up, still being published (footer date
+ * under 3 days old), and showing the day generate.js would pick? Also proves the
+ * HealthePro menu source still loads and parses (findTargetMenu throws on HTTP errors
+ * and format changes).
  *
  * Usage: node scripts/canary.js [site_url]
  * Exits 1 with a one-line reason as the last line of output if anything is wrong.
- * Run it before 1 PM Pacific: after that generate.js flips to tomorrow, but the page
- * only regenerates at the next scheduled run.
  */
-const { findTargetMenu, isExtendedSummerPeriod, dayLabelFor, pacificDateStr } = require('../generate.js');
+const { findTargetMenu, isExtendedSummerPeriod, dayLabelFor, pacificDateStr, TZ } = require('../generate.js');
 
 const SITE = process.argv[2] || 'https://menu.ulfhedinn.net/';
 
@@ -28,9 +27,12 @@ async function fetchPage(url, retryDelayMs) {
 }
 
 async function check(now = new Date(), { site = SITE, retryDelayMs = 10_000 } = {}) {
-  let menu;
+  let menus;
   try {
-    menu = await findTargetMenu(now);
+    // From 1 PM Pacific generate.js picks tomorrow, but the page only changes at the next
+    // update run (often hours late). Until then, the pre-flip day is still correct.
+    const times = afterFlip(now) ? [beforeFlip(now), now] : [now];
+    menus = await Promise.all(times.map(t => findTargetMenu(t)));
   } catch (e) {
     return `Menu source problem: ${e.message}`;
   }
@@ -51,13 +53,29 @@ async function check(now = new Date(), { site = SITE, retryDelayMs = 10_000 } = 
   if (age >= STALE_DAYS) return `The page is stale: it was last updated ${shown} PT, ${age} days ago.`;
 
   if (!isExtendedSummerPeriod(now)) {
-    const expected = dayLabelFor(menu.dateStr);
+    const expected = [...new Set(menus.map(m => dayLabelFor(m.dateStr)))];
     // Whole date only: "December 1" must not match "December 15".
-    if (!new RegExp(`${expected}(?!\\d)`).test(html)) {
-      return `The page doesn't show ${expected}, the day the menu source says it should.`;
+    if (!expected.some(label => new RegExp(`${label}(?!\\d)`).test(html))) {
+      return `The page doesn't show ${expected.join(' or ')}, the day the menu source says it should.`;
     }
   }
   return null;
+}
+
+/** Pacific hour and minute of a moment */
+function pacificTime(now) {
+  const [h, m] = now.toLocaleTimeString('en-US', { timeZone: TZ, hour12: false, hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+  return { h: h % 24, m };
+}
+
+function afterFlip(now) {
+  return pacificTime(now).h >= 13;
+}
+
+/** 12:59 PM Pacific on the same day as `now` (which is after 1 PM) */
+function beforeFlip(now) {
+  const { h, m } = pacificTime(now);
+  return new Date(now.getTime() - ((h - 12) * 60 + (m - 59)) * 60_000);
 }
 
 const STALE_DAYS = 3;
@@ -78,7 +96,7 @@ if (require.main === module) {
   check().then(
     (problem) => {
       if (problem) { console.log(problem); process.exit(1); }
-      console.log(`OK: ${SITE} is up, updated today, and shows the expected menu day.`);
+      console.log(`OK: ${SITE} is up, recently updated, and shows the expected menu day.`);
     },
     (e) => { console.log(`Canary crashed: ${e.message}`); process.exit(1); },
   );

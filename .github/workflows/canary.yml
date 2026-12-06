@@ -2,11 +2,11 @@ name: Freshness canary
 
 # Independent of update-menu.yml. On school days it checks that:
 #   - the HealthePro menu source still loads and parses (catches upstream format changes),
-#   - menu.ulfhedinn.net is up and was updated today (footer date), and
-#   - the page shows the day generate.js would pick right now.
-# It runs twice on weekdays, always before the 1 PM PT flip to tomorrow's menu, so a correct
-# page never looks wrong. GitHub sometimes drops or delays scheduled runs, so one lost run
-# doesn't hide a problem. Every failing run emails the owner through the shared
+#   - menu.ulfhedinn.net is up and still being published (footer date under 3 days old), and
+#   - the page shows the day generate.js would pick (after the 1 PM PT flip to tomorrow,
+#     today's day is still accepted until the next update run publishes tomorrow's).
+# It runs twice on weekdays. GitHub sometimes drops or delays scheduled runs, so one lost
+# run doesn't hide a problem. Every failing run emails the owner through the shared
 # `ulfhedinn-owner-alerts` SNS topic.
 #
 # Repository variables:

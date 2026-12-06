@@ -82,3 +82,19 @@ test('flags a menu source problem before checking the page', async () => {
   stub({ menuStatus: 500 });
   assert.match(await check(at('2026-12-03T07:40:00'), opts), /Menu source problem: .*HTTP 500/);
 });
+
+test('after 1 PM a page still showing today passes (late canary run, update not yet run)', async () => {
+  stub({ page: await pageAt(at('2026-12-03T10:00:00')) });
+  assert.equal(await check(at('2026-12-03T13:20:00'), opts), null);
+});
+
+test('after 1 PM a page already showing tomorrow passes', async () => {
+  stub({ page: await pageAt(at('2026-12-03T13:05:00')) });
+  assert.equal(await check(at('2026-12-03T13:20:00'), opts), null);
+});
+
+test('after 1 PM a page showing neither day is flagged', async () => {
+  const page = (await pageAt(at('2026-12-03T10:00:00'))).replaceAll('Thursday, December 3', 'Monday, December 7');
+  stub({ page });
+  assert.match(await check(at('2026-12-03T13:20:00'), opts), /doesn't show Thursday, December 3 or Friday, December 4/);
+});

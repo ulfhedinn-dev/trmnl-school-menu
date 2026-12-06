@@ -9,7 +9,7 @@ Displays the day's breakfast and lunch menus from Roy Cloud School on a TRMNL e-
 1. **`update-menu.yml`** (GitHub Actions) runs `generate.js` on a schedule (times in UTC):
    - `08:00` every day: 1 AM PDT / midnight PST. Daily refresh (and the summer quest rollover).
    - `18:00` weekdays: 11 AM PDT / 10 AM PST.
-   - `21:00` weekdays: 2 PM PDT / 1 PM PST. From 1 PM Pacific the page shows **tomorrow's** menu so families can plan pickup.
+   - `21:00` weekdays: 2 PM PDT / 1 PM PST. `generate.js` switches to **tomorrow's** menu from 1 PM Pacific, so this run publishes it (at 1 PM in winter, about 2 PM in summer) and families can plan pickup.
 2. `generate.js` fetches the menus from the HealthePro JSON API (`menus.healthepro.com`, no auth), picks the target day (today, or tomorrow after 1 PM, or the next school day), and writes `docs/index.html`, sized for TRMNL (800×480, black and white). School closures show the reason from the calendar.
 3. The workflow commits `docs/index.html` to `main`, and GitHub Pages republishes it within a few minutes.
 4. TRMNL's **Website** plugin polls https://menu.ulfhedinn.net about every 2 hours.
@@ -33,11 +33,16 @@ Alerts email the owner through the shared `ulfhedinn-owner-alerts` SNS topic (de
 
 | Alert subject starts with | Sent by | Means |
 |---|---|---|
-| `trmnl-school-menu: menu update failed` | `update-menu.yml`, when a scheduled run fails | The page wasn't updated. Usually the HealthePro API is down or slow, or its format changed. |
+| `trmnl-school-menu: menu update failed` | `update-menu.yml`, when any run on `main` fails (scheduled or manual) | The page wasn't updated. Usually the HealthePro API is down or slow, or its format changed. |
 | `trmnl-school-menu: Menu source problem: …` | `canary.yml` | The HealthePro API errored, timed out, or returned data `generate.js` can't parse. |
 | `trmnl-school-menu: https://menu.ulfhedinn.net/ is down …` | `canary.yml` | The site didn't return 200 (Pages or DNS). |
-| `trmnl-school-menu: The page is stale …` | `canary.yml` | The footer isn't dated today: a scheduled run was dropped, failed, or didn't publish. |
+| `trmnl-school-menu: The page is stale …` | `canary.yml` | The footer date is 3 or more days old: publishing has stopped. (GitHub often runs the 1 AM schedule hours late, so a page from yesterday is normal as long as it shows the right day.) |
+| `trmnl-school-menu: The page has no "Updated" date …` | `canary.yml` | The page doesn't look like one `generate.js` made (wrong content served). |
 | `trmnl-school-menu: The page doesn't show …` | `canary.yml` | The page shows a different day than the menu source says it should. |
+| `trmnl-school-menu: Canary crashed …` | `canary.yml` | The check itself hit an unexpected error; see the run log. |
+| `trmnl-school-menu: TEST alert from a manual run …` | `canary.yml` with **test_alert** | A test you started; no action needed. |
+
+Months HealthePro hasn't published yet (it answers HTTP 400 `{"message":""}`) count as empty, not as an outage.
 
 The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC (7:40 and 11:40 AM PST / 8:40 AM and 12:40 PM PDT), always before the 1 PM flip. To check the email path, run **Freshness canary** manually from `main` with **test_alert** ticked.
 
@@ -47,7 +52,7 @@ The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC 
 2. **HealthePro down or slow** (HTTP 5xx, timeout): nothing to do; the next scheduled run retries. Run **Update School Menu** manually once it's back if you don't want to wait.
 3. **Format changed** ("HealthePro menu format changed"): save a fresh response, e.g. `curl -s https://menus.healthepro.com/api/organizations/1184/menus/103751/year/<yyyy>/month/<m>/date_overwrites`, compare it with `test/fixtures/`, update `parseSetting` in `generate.js` and the fixtures in a PR, and let `ci` prove it.
 4. **Site down**: check https://www.githubstatus.com (Pages) and the repo's Settings → Pages.
-5. **Stale page**: check the latest **Update School Menu** runs. GitHub sometimes drops scheduled runs; run it manually.
+5. **Stale or wrong-day page**: check the latest **Update School Menu** runs. GitHub sometimes delays or drops scheduled runs; run it manually.
 
 ## Branch protection
 
@@ -77,6 +82,8 @@ node scripts/canary.js # checks the live site, as the canary does
 | `.github/workflows/ci.yml` | Lint and tests on PRs and on pushes to `main` |
 | `.github/workflows/canary.yml` | School-day freshness canary; emails the owner on failure |
 | `.github/workflows/award-star.yml` | Manual: record a summer quest star |
+| `.github/scripts/owner_alert.sh` | Sends an owner alert to the SNS topic (used by the workflows) |
 | `.github/rulesets/main.json` | Branch protection ruleset to import |
+| `.nvmrc` | Node version for CI and the canary |
 | `scripts/canary.js` | The canary's checks |
 | `server.js` | Legacy Express server, **not deployed and must not be** (see `AGENTS.md`); kept for reference |

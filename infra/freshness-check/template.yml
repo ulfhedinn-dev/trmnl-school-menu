@@ -23,10 +23,15 @@ Resources:
       Runtime: nodejs22.x
       Architectures: [arm64]
       MemorySize: 256
-      Timeout: 90          # source fetch + site fetch, each retried once after 10 s, 20 s per attempt
+      # Worst case with both upstreams hanging is about 110 s (menu source 2 x 30 s, site 20 + 10 + 20 s).
+      Timeout: 150
       Environment:
         Variables:
           TOPIC_ARN: !Ref OwnerAlertsTopicArn
+      # Scheduler invokes asynchronously; Lambda's default 2 async retries would re-send the
+      # alert if the SNS publish fails. The Errors alarm covers that case instead.
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
       Policies:
         - Version: "2012-10-17"
           Statement:

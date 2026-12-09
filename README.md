@@ -46,6 +46,8 @@ Months HealthePro hasn't published yet (it answers HTTP 400 `{"message":""}`) co
 
 The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC (7:40 and 11:40 AM PST / 8:40 AM and 12:40 PM PDT), normally before the 1 PM flip; after 1 PM it accepts either today or tomorrow until the next update run publishes. To check the email path, run **Freshness canary** manually from `main` with **test_alert** ticked.
 
+The canary above depends on GitHub's scheduler, which has skipped runs and run hours late (Dec 7-9, 2026). So the same checks also run from AWS on a weekday schedule, independent of GitHub: see `infra/freshness-check/README.md`. Its alerts have the subject prefix `trmnl-school-menu (AWS check): ` followed by the same reasons as in the table.
+
 ### When an alert arrives
 
 1. Open the run linked in the email and read the failing step's log.
@@ -56,9 +58,7 @@ The **freshness canary** (`canary.yml`) runs on weekdays at 15:40 and 19:40 UTC 
 
 ## Branch protection
 
-`main` requires the `ci` check, via the ruleset in `.github/rulesets/main.json` (Settings → Rules → Rulesets → New ruleset → Import a ruleset). The **GitHub Actions** app is a bypass actor, because the menu bot pushes `docs/index.html` straight to `main` several times a day, and its pushes never trigger `ci`. Making the bot open PRs with auto-merge doesn't work either: PRs opened with the workflow token don't trigger `ci`, so they'd never go green. People and other bots go through PRs.
-
-If menu updates start failing on push with a rule violation after a ruleset change, delete or disable the ruleset (Settings → Rules) to restore publishing, then fix the bypass.
+None, by the owner's decision (ULF-380). GitHub's ruleset UI rejects the Actions app as a bypass actor, and the menu bot pushes to `main` with `GITHUB_TOKEN`, so a required-check rule would block publishing. Code changes still go through pull requests by convention, and `ci` runs on them.
 
 ## Local development
 
@@ -83,7 +83,7 @@ node scripts/canary.js # checks the live site, as the canary does
 | `.github/workflows/canary.yml` | School-day freshness canary; emails the owner on failure |
 | `.github/workflows/award-star.yml` | Manual: record a summer quest star |
 | `.github/scripts/owner_alert.sh` | Sends an owner alert to the SNS topic (used by the workflows) |
-| `.github/rulesets/main.json` | Branch protection ruleset to import |
+| `infra/freshness-check/` | External AWS freshness check (Lambda + EventBridge, CloudFormation); see its README |
 | `.nvmrc` | Node version for CI and the canary |
 | `scripts/canary.js` | The canary's checks |
 | `server.js` | Legacy Express server, **not deployed and must not be** (see `AGENTS.md`); kept for reference |

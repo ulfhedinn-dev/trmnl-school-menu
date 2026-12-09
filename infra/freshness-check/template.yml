@@ -1,0 +1,129 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  External freshness check for menu.ulfhedinn.net (trmnl-school-menu). A weekday EventBridge
+  schedule runs a Lambda that does what scripts/canary.js does and emails the owner through
+  the shared ulfhedinn-owner-alerts SNS topic. See infra/freshness-check/README.md.
+  Stack name: trmnl-school-menu-freshness-check (us-east-1).
+
+Parameters:
+  OwnerAlertsTopicArn:
+    Type: String
+    Description: Output TopicArn of the ulfhedinn-owner-alerts stack (wordle-blog infra/owner-alerts.yml).
+    AllowedPattern: "^arn:aws:sns:[a-z0-9-]+:[0-9]{12}:ulfhedinn-owner-alerts$"
+
+Resources:
+  FreshnessCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: trmnl-school-menu-freshness-check
+      Description: Fetches menu.ulfhedinn.net and the menu source; emails the owner if the page is down, stale or wrong.
+      CodeUri: ./.build
+      Handler: handler.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 256
+      # Worst case with both upstreams hanging is about 110 s (menu source 2 x 30 s, site 20 + 10 + 20 s).
+      Timeout: 150
+      Environment:
+        Variables:
+          TOPIC_ARN: !Ref OwnerAlertsTopicArn
+      # Scheduler invokes asynchronously; Lambda's default 2 async retries would re-send the
+      # alert if the SNS publish fails. The Errors alarm covers that case instead.
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref OwnerAlertsTopicArn
+      # No Events here: the schedule is below because it needs a time zone.
+
+  FreshnessCheckLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${FreshnessCheckFunction}"
+      RetentionInDays: 14
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: EventBridge Scheduler may invoke only the freshness check function.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: invoke-freshness-check
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt FreshnessCheckFunction.Arn
+
+  # Pacific time zone, so the slots keep their local time across DST. Same slots as the
+  # GitHub canary: 7:40 AM, and 12:40 PM (before the 1 PM flip to tomorrow's menu).
+  # Weekdays only; the check itself handles the summer period.
+  MorningSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Weekday morning freshness check
+      ScheduleExpression: cron(40 7 ? * MON-FRI *)
+      ScheduleExpressionTimezone: America/Los_Angeles
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt FreshnessCheckFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 3600
+
+  MiddaySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Weekday midday freshness check
+      ScheduleExpression: cron(40 12 ? * MON-FRI *)
+      ScheduleExpressionTimezone: America/Los_Angeles
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt FreshnessCheckFunction.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 3600
+
+  # Backstop: the function emails problems itself, so a failed *invocation* (code bug, timeout,
+  # or SNS publish failing) is the one case it can't report. The topic policy already lets
+  # CloudWatch alarms in this account publish.
+  FunctionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: trmnl-school-menu-freshness-check-errors
+      AlarmDescription: The AWS freshness check itself failed to run, so menu.ulfhedinn.net isn't being watched from AWS.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FreshnessCheckFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref OwnerAlertsTopicArn
+
+Outputs:
+  FunctionName:
+    Value: !Ref FreshnessCheckFunction

@@ -168,13 +168,19 @@ async function findTargetMenu(now = new Date()) {
 
 // ─── Summer Quest Board ───────────────────────────────────────────────────────
 
-/** True if we're in the extended Summer Quest period: June 21 – Labor Day 2026 (Sep 7) */
+/** First Monday of September (Labor Day) in the given year, as a day-of-month number. */
+function laborDayOfMonth(year) {
+  const sep1Weekday = new Date(Date.UTC(year, 8, 1)).getUTCDay(); // 0 = Sunday
+  return 1 + ((8 - sep1Weekday) % 7);
+}
+
+/** True if we're in the extended Summer Quest period: June 21 – Labor Day, any year from 2026 on (2026: Sep 7) */
 function isExtendedSummerPeriod(now = new Date()) {
   const [y, m, d] = pacificDateStr(now).split('-').map(Number);
-  if (y !== 2026) return false;
+  if (y < 2026) return false;
   if (m < 6 || m > 9) return false;
   if (m === 6 && d < 21) return false;
-  if (m === 9 && d > 7) return false;
+  if (m === 9 && d > laborDayOfMonth(y)) return false;
   return true;
 }
 
@@ -269,12 +275,22 @@ const QUEST_INDEX = [
 ];
 
 function getQuestForDate(dateStr) {
-  const summerStart = new Date(2026, 5, 29); // June 29, 2026 — first day of quest
   const [y, m, d] = dateStr.split('-').map(Number);
+  const summerStart = new Date(y, 5, 29); // June 29 — first day of the quest (2026 started the same day)
   const today = new Date(y, m - 1, d);
   const daysSinceSummerStart = Math.max(0, Math.floor((today - summerStart) / 86400000));
   const quest = QUESTS[QUEST_INDEX[daysSinceSummerStart % QUEST_INDEX.length]];
   return { quest, summerDay: daysSinceSummerStart + 1 };
+}
+
+/** The date whose quest is "today": Pacific date, rolling over at 1 AM PT rather than midnight. */
+function questDateStr(now = new Date()) {
+  const ptHour = parseInt(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }));
+  const dateStr = pacificDateStr(now);
+  if (ptHour >= 1) return dateStr;
+  // Step back one calendar day in plain date arithmetic (UTC), independent of the runner's timezone.
+  const [py, pm, pd] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(py, pm - 1, pd - 1)).toISOString().slice(0, 10);
 }
 
 // ─── Combined: Summer Quest + School Menu ─────────────────────────────────────
@@ -286,11 +302,11 @@ function buildCombinedHtml({ quest, summerDay, dateLabel, starsData, breakfast, 
     : '⭐ Complete your quest and earn a star! ⭐';
 
   function renderMenuSection(emoji, label, menu) {
+    if (menu && menu.noSchool) {
+      return `<div class="menu-section"><div class="menu-label">${emoji} ${label}</div><div class="menu-no-data">${menu.noSchoolReason || 'No school today'}</div></div>`;
+    }
     if (!menu || menu.noEntry || menu.categories.length === 0) {
       return `<div class="menu-section"><div class="menu-label">${emoji} ${label}</div><div class="menu-no-data">No menu posted yet</div></div>`;
-    }
-    if (menu.noSchool) {
-      return `<div class="menu-section"><div class="menu-label">${emoji} ${label}</div><div class="menu-no-data">${menu.noSchoolReason || 'No school today'}</div></div>`;
     }
     const cats = menu.categories.map(cat =>
       `<div class="menu-cat"><span class="menu-cat-name">${cat.name}</span><span class="menu-cat-items">${cat.items.join(' · ')}</span></div>`
@@ -401,11 +417,11 @@ function buildCombinedHtml({ quest, summerDay, dateLabel, starsData, breakfast, 
 
 function buildHtml_A({ heading, dayLabel, breakfast, lunch, updatedAt, reminderBanner }) {
   function renderMeal(label, emoji, menu) {
+    if (menu && menu.noSchool) {
+      return `<div class="meal-block"><div class="meal-title">${emoji} ${label}</div><p class="no-menu">🏫 ${menu.noSchoolReason || 'No school today'}</p></div>`;
+    }
     if (!menu || menu.noEntry || menu.categories.length === 0) {
       return `<div class="meal-block"><div class="meal-title">${emoji} ${label}</div><p class="no-menu">No menu posted</p></div>`;
-    }
-    if (menu.noSchool) {
-      return `<div class="meal-block"><div class="meal-title">${emoji} ${label}</div><p class="no-menu">🏫 ${menu.noSchoolReason || 'No school today'}</p></div>`;
     }
     const rows = menu.categories.map(cat => `
       <div class="cat-row">
@@ -485,11 +501,11 @@ function buildHtml_B({ heading, dayLabel, breakfast, lunch, updatedAt, reminderB
   }
 
   function renderCol(label, emoji, menu) {
+    if (menu && menu.noSchool) {
+      return `<div class="col"><div class="col-title">${emoji} ${label}</div><p class="no-menu">🏫 ${menu.noSchoolReason || 'No school today'}</p></div>`;
+    }
     if (!menu || menu.noEntry || menu.categories.length === 0) {
       return `<div class="col"><div class="col-title">${emoji} ${label}</div><p class="no-menu">No menu posted</p></div>`;
-    }
-    if (menu.noSchool) {
-      return `<div class="col"><div class="col-title">${emoji} ${label}</div><p class="no-menu">🏫 ${menu.noSchoolReason || 'No school today'}</p></div>`;
     }
     const { entrees, sides } = splitMenu(menu);
     const entreeHtml = entrees.map(e => `<div class="entree-item">${e}</div>`).join('');
@@ -556,11 +572,11 @@ function buildHtml_B({ heading, dayLabel, breakfast, lunch, updatedAt, reminderB
 
 function buildHtml_C({ heading, dayLabel, breakfast, lunch, updatedAt, reminderBanner }) {
   function renderMeal(label, menu) {
+    if (menu && menu.noSchool) {
+      return `<div class="cat-rows"><div class="cat-row"><span class="cat-name">Info</span><span class="sep">|</span><span class="cat-items">🏫 ${menu.noSchoolReason || 'No school today'}</span></div></div>`;
+    }
     if (!menu || menu.noEntry || menu.categories.length === 0) {
       return `<div class="cat-rows"><div class="cat-row"><span class="cat-name">Info</span><span class="sep">|</span><span class="cat-items">No menu posted</span></div></div>`;
-    }
-    if (menu.noSchool) {
-      return `<div class="cat-rows"><div class="cat-row"><span class="cat-name">Info</span><span class="sep">|</span><span class="cat-items">🏫 ${menu.noSchoolReason || 'No school today'}</span></div></div>`;
     }
     const rows = menu.categories.map(cat => `
       <div class="cat-row">
@@ -653,15 +669,8 @@ async function render(now = new Date(), random = Math.random) {
     let starsData = { total: 0, log: [] };
     try { starsData = JSON.parse(fs.readFileSync('docs/stars.json', 'utf8')); } catch { /* no stars file yet: start at zero */ }
 
-    // Compute which quest is today (1 AM PT rollover)
-    const ptHour = parseInt(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false }));
-    let questDateStr = pacificDateStr(now);
-    if (ptHour < 1) {
-      // Step back one calendar day in plain date arithmetic (UTC), independent of the runner's timezone.
-      const [py, pm, pd] = questDateStr.split('-').map(Number);
-      questDateStr = new Date(Date.UTC(py, pm - 1, pd - 1)).toISOString().slice(0, 10);
-    }
-    const { quest, summerDay } = getQuestForDate(questDateStr);
+    const questDate = questDateStr(now);
+    const { quest, summerDay } = getQuestForDate(questDate);
     const dateLabel = now.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
     const updatedAt = updatedLabel(now);
 
@@ -672,7 +681,7 @@ async function render(now = new Date(), random = Math.random) {
     const { breakfast, lunch } = menuData;
 
     const html = buildCombinedHtml({ quest, summerDay, dateLabel, starsData, breakfast, lunch, menuHeading, updatedAt });
-    return { html, summary: `Combined Quest+Menu [${questDateStr}] — Day ${summerDay} — ${starsData.total} star(s)` };
+    return { html, summary: `Combined Quest+Menu [${questDate}] — Day ${summerDay} — ${starsData.total} star(s)` };
   }
 
   const { dateStr, isToday, isTomorrow, breakfast, lunch } = await findTargetMenu(now);
@@ -701,7 +710,7 @@ async function main() {
   console.log(`Generated docs/index.html — ${summary}`);
 }
 
-module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, render, dayLabelFor, updatedLabel, pacificDateStr, TZ };
+module.exports = { parseSetting, findTargetMenu, isExtendedSummerPeriod, getQuestForDate, questDateStr, QUESTS, render, dayLabelFor, updatedLabel, pacificDateStr, TZ };
 
 if (require.main === module) {
   main().catch(e => { console.error(e); process.exit(1); });
